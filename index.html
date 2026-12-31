@@ -343,7 +343,40 @@
     const mailboxStatus = document.getElementById("mailbox-status");
     const guestbookList = document.getElementById("guestbook-list");
     const ADMIN_UID = "HTjKqVF4f1Qb49LCRRKizUg4AV42";
+    const GUESTBOOK_COOLDOWN_MS = 30 * 1000;
+    const GUESTBOOK_COOLDOWN_KEY = "personalPageGuestbookLastSubmit";
+    let cooldownInterval = null;
     let stopPrivateMessages = null;
+
+    // 基本頻率限制：同一瀏覽器成功留言後，30 秒內不能再次送出。
+    function getGuestbookCooldownRemaining() {
+      try {
+        const lastSubmit = Number(localStorage.getItem(GUESTBOOK_COOLDOWN_KEY) || 0);
+        return Math.max(0, GUESTBOOK_COOLDOWN_MS - (Date.now() - lastSubmit));
+      } catch (error) {
+        return 0;
+      }
+    }
+
+    function updateGuestbookCooldown() {
+      const remaining = getGuestbookCooldownRemaining();
+      if (remaining > 0) {
+        guestbookSubmit.disabled = true;
+        guestbookSubmit.textContent = `請稍候 ${Math.ceil(remaining / 1000)} 秒`;
+        if (!cooldownInterval) {
+          cooldownInterval = window.setInterval(updateGuestbookCooldown, 1000);
+        }
+      } else {
+        guestbookSubmit.disabled = false;
+        guestbookSubmit.textContent = "送出留言";
+        if (cooldownInterval) {
+          window.clearInterval(cooldownInterval);
+          cooldownInterval = null;
+        }
+      }
+    }
+
+    updateGuestbookCooldown();
 
     mailboxToggle.addEventListener("click", () => {
       const open = mailboxToggle.getAttribute("aria-expanded") !== "true";
@@ -451,6 +484,12 @@
         event.preventDefault();
         const name = guestbookName.value.trim();
         const message = guestbookMessage.value.trim();
+        const cooldownRemaining = getGuestbookCooldownRemaining();
+        if (cooldownRemaining > 0) {
+          guestbookStatus.textContent = `請稍候 ${Math.ceil(cooldownRemaining / 1000)} 秒，再送出下一則留言。`;
+          updateGuestbookCooldown();
+          return;
+        }
         if (!name || name.length > 20 || !message || message.length > 100) {
           guestbookStatus.textContent = "請確認暱稱不超過 20 字，留言為 1～100 字。";
           return;
@@ -459,10 +498,12 @@
         guestbookStatus.textContent = "留言送出中⋯";
         try {
           await db.collection("messages").add({name,message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          try { localStorage.setItem(GUESTBOOK_COOLDOWN_KEY, String(Date.now())); } catch (storageError) {}
           guestbookForm.reset();
           guestbookStatus.textContent = "留言成功！謝謝你留下話語。";
+          updateGuestbookCooldown();
         } catch(error) { showGuestbookError(error); }
-        finally { guestbookSubmit.disabled = false; }
+        finally { updateGuestbookCooldown(); }
       });
     } catch(error) {
       console.error("Firebase initialization error:",error);
