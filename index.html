@@ -45,6 +45,17 @@
     h1 { margin:22px 0 18px; font-size:clamp(52px, 8vw, 92px); line-height:1.12; letter-spacing:-.065em; font-weight:600; }
     h1 span { display:block; color:var(--sage-deep); font-size:.42em; letter-spacing:.16em; margin-top:18px; font-weight:500; }
     .intro { max-width:430px; color:#69736d; font-size:15px; line-height:2; letter-spacing:.035em; }
+    .text-shadow-drop-right {
+      animation: text-shadow-drop-right .6s both;
+    }
+    @keyframes text-shadow-drop-right {
+      0% {
+        text-shadow: 0 0 0 rgba(0, 0, 0, 0);
+      }
+      100% {
+        text-shadow: 6px 0 18px rgba(0, 0, 0, .35);
+      }
+    }
     .hero-art { position:relative; min-height:370px; display:grid; place-items:center; }
     .profile-photo-wrap { position:relative; width:min(310px, 72vw); aspect-ratio:4 / 5; padding:10px; border:1px solid rgba(255,255,255,.9); border-radius:48% 48% 28px 28px; background:linear-gradient(145deg, rgba(255,255,255,.85), rgba(220,229,220,.62)); box-shadow:0 28px 65px rgba(67,84,75,.13), inset 0 1px 0 #fff; transform:rotate(2deg); }
     .profile-photo { display:block; width:100%; height:100%; object-fit:cover; object-position:center; border-radius:inherit; }
@@ -86,7 +97,13 @@
       .contact { align-items:flex-start; flex-direction:column; padding:26px; margin-top:52px; }
       footer { gap:12px; flex-wrap:wrap; }
     }
-    @media (prefers-reduced-motion: reduce) { *, *:before, *:after { scroll-behavior:auto !important; transition:none !important; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after {
+        scroll-behavior:auto !important;
+        transition:none !important;
+        animation:none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -101,7 +118,7 @@
         <div>
           <div class="eyebrow">Personal introduction</div>
           <h1 id="main-title">蔡承嶧<span>CHEN-YI TSAI</span></h1>
-          <p class="intro">喜歡在球場上揮灑汗水，也享受用音樂記錄生活。<br>在節奏與日常之間，持續探索喜歡的事物。</p>
+          <p class="intro text-shadow-drop-right">喜歡在球場上揮灑汗水，也享受用音樂記錄生活。<br>在節奏與日常之間，持續探索喜歡的事物。</p>
         </div>
         <div class="hero-art">
           <div class="art-index" aria-hidden="true">DESIGN · MUSIC · LIFE</div>
