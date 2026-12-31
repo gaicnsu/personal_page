@@ -118,7 +118,31 @@
     .guestbook-date { color:#929b95; font-size:11px; }
     .guestbook-message { margin:0; color:#69736d; font-size:13px; line-height:1.9; overflow-wrap:anywhere; white-space:pre-wrap; }
     .guestbook-empty { padding:25px; border:1px dashed var(--line); border-radius:17px; color:var(--muted); text-align:center; font-size:13px; }
+
+    .private-mailbox { display:flex; flex-direction:column; align-items:flex-end; margin-top:12px; }
+    .mailbox-toggle { display:grid; place-items:center; width:34px; height:34px; padding:0; border:1px solid var(--line); border-radius:50%; color:var(--sage-deep); background:rgba(255,255,255,.52); cursor:pointer; transition:background .2s ease,transform .2s ease; }
+    .mailbox-toggle:hover,.mailbox-toggle[aria-expanded="true"] { background:#fff; transform:translateY(-1px); }
+    .mailbox-toggle .lucide-icon { width:15px; height:15px; stroke:currentColor; }
+    .mailbox-panel { width:min(100%,560px); margin-top:14px; padding:22px; border:1px solid rgba(255,255,255,.9); border-radius:20px; background:rgba(255,255,255,.72); box-shadow:0 14px 38px rgba(53,66,59,.07); backdrop-filter:blur(14px); }
+    .mailbox-panel[hidden],.mailbox-login[hidden],.mailbox-authenticated[hidden] { display:none; }
+    .mailbox-panel-head,.mailbox-user-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .mailbox-panel-head strong { font-size:14px; }
+    .mailbox-panel-head .guestbook-hint { margin:5px 0 0; }
+    .mailbox-private-label { display:flex; align-items:center; gap:5px; color:var(--sage-deep); font-size:9px; letter-spacing:.14em; }
+    .mailbox-private-label .lucide-icon { width:13px; height:13px; stroke:currentColor; }
+    .mailbox-login { display:grid; grid-template-columns:1fr 1fr auto; gap:9px; margin-top:18px; }
+    .mailbox-login input { width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:10px; outline:none; color:var(--ink); background:rgba(255,255,255,.8); font:inherit; font-size:12px; }
+    .mailbox-login input:focus { border-color:var(--sage-deep); box-shadow:0 0 0 3px rgba(113,135,123,.12); }
+    .mailbox-login button,.mailbox-logout { padding:10px 14px; border:0; border-radius:999px; color:white; background:var(--sage-deep); font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+    .mailbox-login button:disabled { opacity:.55; cursor:wait; }
+    .mailbox-authenticated { margin-top:18px; }
+    .mailbox-user-row { margin-bottom:14px; color:var(--muted); font-size:12px; }
+    .mailbox-logout { padding:7px 12px; color:var(--sage-deep); background:#edf1ec; }
+    .mailbox-status { min-height:18px; margin:12px 0 0; color:var(--muted); font-size:11px; line-height:1.7; }
     @media (max-width:720px) {
+      .mailbox-panel { padding:18px; }
+      .mailbox-login { grid-template-columns:1fr; }
+      .mailbox-login button { min-height:42px; }
       .shell { width:min(100% - 36px, 520px); }
       header { padding:23px 0; }
       main { padding:35px 0 60px; }
@@ -207,20 +231,30 @@
           <span class="section-en">LEAVE A MESSAGE</span>
         </div>
         <form class="guestbook-form" id="guestbook-form">
-          <label>
-            <span class="sr-only">暱稱</span>
-            <input id="guestbook-name" name="name" type="text" maxlength="20" placeholder="你的暱稱（最多 20 字）" autocomplete="nickname" required>
-          </label>
-          <label>
-            <span class="sr-only">留言內容</span>
-            <textarea id="guestbook-message" name="message" maxlength="100" placeholder="留下一句話吧（最多 100 字）" required></textarea>
-          </label>
+          <label><span class="sr-only">暱稱</span><input id="guestbook-name" name="name" type="text" maxlength="20" placeholder="你的暱稱（最多 20 字）" autocomplete="nickname" required></label>
+          <label><span class="sr-only">留言內容</span><textarea id="guestbook-message" name="message" maxlength="100" placeholder="留下一句話吧（最多 100 字）" required></textarea></label>
           <button id="guestbook-submit" type="submit">送出留言</button>
         </form>
-        <p class="guestbook-hint">請保持友善，留言送出後無法自行修改或刪除。</p>
-        <p class="guestbook-status" id="guestbook-status" role="status" aria-live="polite">留言載入中⋯</p>
-        <div class="guestbook-list" id="guestbook-list" aria-live="polite">
-          <div class="guestbook-empty">正在載入留言⋯</div>
+        <p class="guestbook-hint">留下想說的一句話，只有管理者能查看留言內容。</p>
+        <p class="guestbook-status" id="guestbook-status" role="status" aria-live="polite"></p>
+        <div class="private-mailbox">
+          <button class="mailbox-toggle" id="mailbox-toggle" type="button" aria-expanded="false" aria-controls="mailbox-panel" aria-label="管理者登入，查看私人留言"><i data-lucide="lock-keyhole" class="lucide-icon" aria-hidden="true"></i></button>
+          <div class="mailbox-panel" id="mailbox-panel" hidden>
+            <div class="mailbox-panel-head">
+              <div><strong>私人留言箱</strong><p class="guestbook-hint">僅管理者登入後可查看</p></div>
+              <span class="mailbox-private-label"><i data-lucide="shield-check" class="lucide-icon" aria-hidden="true"></i> PRIVATE</span>
+            </div>
+            <form class="mailbox-login" id="mailbox-login">
+              <label><span class="sr-only">管理者電子郵件</span><input id="mailbox-email" type="email" autocomplete="username" placeholder="管理者電子郵件" required></label>
+              <label><span class="sr-only">管理者密碼</span><input id="mailbox-password" type="password" autocomplete="current-password" placeholder="密碼" required></label>
+              <button type="submit" id="mailbox-login-button">登入查看</button>
+            </form>
+            <div class="mailbox-authenticated" id="mailbox-authenticated" hidden>
+              <div class="mailbox-user-row"><span id="mailbox-user-email"></span><button class="mailbox-logout" id="mailbox-logout" type="button">登出</button></div>
+              <div class="guestbook-list" id="guestbook-list" aria-live="polite"><div class="guestbook-empty">正在載入私人留言⋯</div></div>
+            </div>
+            <p class="mailbox-status" id="mailbox-status" role="status" aria-live="polite"></p>
+          </div>
         </div>
       </section>
 
@@ -249,6 +283,7 @@
     </footer>
   </div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
     if (window.lucide) lucide.createIcons();
@@ -296,15 +331,36 @@
     const guestbookMessage = document.getElementById("guestbook-message");
     const guestbookSubmit = document.getElementById("guestbook-submit");
     const guestbookStatus = document.getElementById("guestbook-status");
+    const mailboxToggle = document.getElementById("mailbox-toggle");
+    const mailboxPanel = document.getElementById("mailbox-panel");
+    const mailboxLogin = document.getElementById("mailbox-login");
+    const mailboxEmail = document.getElementById("mailbox-email");
+    const mailboxPassword = document.getElementById("mailbox-password");
+    const mailboxLoginButton = document.getElementById("mailbox-login-button");
+    const mailboxAuthenticated = document.getElementById("mailbox-authenticated");
+    const mailboxUserEmail = document.getElementById("mailbox-user-email");
+    const mailboxLogout = document.getElementById("mailbox-logout");
+    const mailboxStatus = document.getElementById("mailbox-status");
     const guestbookList = document.getElementById("guestbook-list");
+    const ADMIN_UID = "HTjKqVF4f1Qb49LCRRKizUg4AV42";
+    let stopPrivateMessages = null;
+
+    mailboxToggle.addEventListener("click", () => {
+      const open = mailboxToggle.getAttribute("aria-expanded") !== "true";
+      mailboxToggle.setAttribute("aria-expanded", String(open));
+      mailboxPanel.hidden = !open;
+      if (open) mailboxEmail.focus();
+    });
 
     try {
       firebase.initializeApp(firebaseConfig);
+      const auth = firebase.auth();
       const db = firebase.firestore();
 
+      function setMailboxStatus(message) { mailboxStatus.textContent = message; }
       function showGuestbookError(error) {
         console.error("Guestbook error:", error);
-        guestbookStatus.textContent = "留言板暫時無法使用，請稍後再試。";
+        guestbookStatus.textContent = "留言暫時無法送出，請稍後再試。";
       }
 
       function renderMessages(snapshot) {
@@ -312,82 +368,105 @@
         if (snapshot.empty) {
           const empty = document.createElement("div");
           empty.className = "guestbook-empty";
-          empty.textContent = "目前還沒有留言，成為第一位留言的人吧！";
+          empty.textContent = "目前還沒有留言。";
           guestbookList.appendChild(empty);
           return;
         }
-
         snapshot.forEach((doc) => {
           const data = doc.data();
           const entry = document.createElement("article");
           entry.className = "guestbook-entry";
-
           const head = document.createElement("div");
           head.className = "guestbook-entry-head";
-
           const name = document.createElement("span");
           name.className = "guestbook-name";
           name.textContent = typeof data.name === "string" ? data.name : "訪客";
-
           const date = document.createElement("time");
           date.className = "guestbook-date";
           if (data.createdAt && typeof data.createdAt.toDate === "function") {
             const d = data.createdAt.toDate();
             date.dateTime = d.toISOString();
-            date.textContent = new Intl.DateTimeFormat("zh-TW", {
-              year: "numeric", month: "2-digit", day: "2-digit",
-              hour: "2-digit", minute: "2-digit"
-            }).format(d);
-          } else {
-            date.textContent = "剛剛";
-          }
-
+            date.textContent = new Intl.DateTimeFormat("zh-TW", {year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d);
+          } else { date.textContent = "剛剛"; }
           const message = document.createElement("p");
           message.className = "guestbook-message";
           message.textContent = typeof data.message === "string" ? data.message : "";
-
-          head.append(name, date);
-          entry.append(head, message);
+          head.append(name,date);
+          entry.append(head,message);
           guestbookList.appendChild(entry);
         });
       }
 
-      db.collection("messages").orderBy("createdAt", "desc").limit(50)
-        .onSnapshot((snapshot) => {
-          guestbookStatus.textContent = "留言會即時更新。";
-          renderMessages(snapshot);
-        }, showGuestbookError);
+      // 未登入時絕不查詢留言；只有指定管理者 UID 能啟動私人留言監聽。
+      auth.onAuthStateChanged((user) => {
+        if (stopPrivateMessages) { stopPrivateMessages(); stopPrivateMessages = null; }
+        if (!user) {
+          mailboxLogin.hidden = false;
+          mailboxAuthenticated.hidden = true;
+          guestbookList.replaceChildren();
+          setMailboxStatus("請使用管理者電子郵件與密碼登入。");
+          return;
+        }
+        if (user.uid !== ADMIN_UID) {
+          auth.signOut();
+          mailboxLogin.hidden = false;
+          mailboxAuthenticated.hidden = true;
+          setMailboxStatus("這個帳號沒有管理者權限。");
+          return;
+        }
+        mailboxLogin.hidden = true;
+        mailboxAuthenticated.hidden = false;
+        mailboxUserEmail.textContent = user.email || "管理者";
+        setMailboxStatus("已登入，私人留言僅在此處顯示。");
+        stopPrivateMessages = db.collection("messages").orderBy("createdAt","desc").limit(100)
+          .onSnapshot(renderMessages, (error) => {
+            console.error("Private mailbox error:",error);
+            setMailboxStatus("無法讀取留言，請確認 Firestore 安全規則。");
+          });
+      });
+
+      mailboxLogin.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        mailboxLoginButton.disabled = true;
+        setMailboxStatus("登入中⋯");
+        try {
+          await auth.signInWithEmailAndPassword(mailboxEmail.value.trim(),mailboxPassword.value);
+          mailboxPassword.value = "";
+        } catch(error) {
+          console.error("Mailbox login error:",error);
+          if (["auth/invalid-credential","auth/wrong-password","auth/user-not-found"].includes(error.code)) {
+            setMailboxStatus("電子郵件或密碼不正確。");
+          } else if (error.code === "auth/unauthorized-domain") {
+            setMailboxStatus("此網站網域尚未加入 Firebase 授權網域，請到 Authentication 設定。");
+          } else { setMailboxStatus("登入失敗，請稍後再試。"); }
+        } finally { mailboxLoginButton.disabled = false; }
+      });
+
+      mailboxLogout.addEventListener("click", async () => {
+        try { await auth.signOut(); setMailboxStatus("已安全登出。"); }
+        catch(error) { console.error(error); setMailboxStatus("登出失敗，請再試一次。"); }
+      });
 
       guestbookForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const name = guestbookName.value.trim();
         const message = guestbookMessage.value.trim();
-
         if (!name || name.length > 20 || !message || message.length > 100) {
           guestbookStatus.textContent = "請確認暱稱不超過 20 字，留言為 1～100 字。";
           return;
         }
-
         guestbookSubmit.disabled = true;
         guestbookStatus.textContent = "留言送出中⋯";
         try {
-          await db.collection("messages").add({
-            name,
-            message,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
+          await db.collection("messages").add({name,message,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
           guestbookForm.reset();
           guestbookStatus.textContent = "留言成功！謝謝你留下話語。";
-        } catch (error) {
-          showGuestbookError(error);
-        } finally {
-          guestbookSubmit.disabled = false;
-        }
+        } catch(error) { showGuestbookError(error); }
+        finally { guestbookSubmit.disabled = false; }
       });
-    } catch (error) {
-      console.error("Firebase initialization error:", error);
+    } catch(error) {
+      console.error("Firebase initialization error:",error);
       guestbookStatus.textContent = "留言板初始化失敗，請稍後再試。";
-      guestbookList.replaceChildren();
     }
   </script>
 </body>
