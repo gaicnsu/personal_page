@@ -89,6 +89,24 @@
     .ig-link:hover { background:white; transform:translateY(-2px); }
     .ig-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:#fff; font-size:15px; }
     footer { display:flex; justify-content:space-between; padding:24px 0 32px; color:#929b95; font-size:10px; letter-spacing:.14em; }
+
+    .guestbook { margin-top:72px; }
+    .guestbook-form { display:grid; grid-template-columns:1fr 2fr auto; gap:12px; padding:22px; border:1px solid rgba(255,255,255,.85); border-radius:20px; background:var(--white); box-shadow:0 12px 34px rgba(53,66,59,.045); }
+    .guestbook-form input, .guestbook-form textarea { width:100%; min-width:0; padding:13px 15px; border:1px solid var(--line); border-radius:12px; outline:none; color:var(--ink); background:rgba(255,255,255,.72); font:inherit; font-size:13px; }
+    .guestbook-form textarea { min-height:48px; max-height:120px; resize:vertical; }
+    .guestbook-form input:focus, .guestbook-form textarea:focus { border-color:var(--sage-deep); box-shadow:0 0 0 3px rgba(113,135,123,.12); }
+    .guestbook-form button { padding:0 22px; border:0; border-radius:999px; color:white; background:var(--sage-deep); font:inherit; font-size:13px; cursor:pointer; transition:opacity .2s ease, transform .2s ease; }
+    .guestbook-form button:hover { transform:translateY(-2px); }
+    .guestbook-form button:disabled { opacity:.55; cursor:wait; transform:none; }
+    .guestbook-hint, .guestbook-status { color:var(--muted); font-size:12px; line-height:1.8; }
+    .guestbook-status { min-height:22px; margin:10px 4px 16px; }
+    .guestbook-list { display:grid; gap:12px; }
+    .guestbook-entry { padding:20px 22px; border:1px solid rgba(255,255,255,.85); border-radius:17px; background:rgba(255,255,255,.58); }
+    .guestbook-entry-head { display:flex; justify-content:space-between; gap:12px; margin-bottom:9px; }
+    .guestbook-name { font-size:13px; font-weight:700; }
+    .guestbook-date { color:#929b95; font-size:11px; }
+    .guestbook-message { margin:0; color:#69736d; font-size:13px; line-height:1.9; overflow-wrap:anywhere; white-space:pre-wrap; }
+    .guestbook-empty { padding:25px; border:1px dashed var(--line); border-radius:17px; color:var(--muted); text-align:center; font-size:13px; }
     @media (max-width:720px) {
       .shell { width:min(100% - 36px, 520px); }
       header { padding:23px 0; }
@@ -161,6 +179,30 @@
         </div>
       </section>
 
+
+      <section class="guestbook" aria-labelledby="guestbook-title">
+        <div class="section-head">
+          <h2 id="guestbook-title">留言板</h2>
+          <span class="section-en">LEAVE A MESSAGE</span>
+        </div>
+        <form class="guestbook-form" id="guestbook-form">
+          <label>
+            <span class="sr-only">暱稱</span>
+            <input id="guestbook-name" name="name" type="text" maxlength="20" placeholder="你的暱稱（最多 20 字）" autocomplete="nickname" required>
+          </label>
+          <label>
+            <span class="sr-only">留言內容</span>
+            <textarea id="guestbook-message" name="message" maxlength="100" placeholder="留下一句話吧（最多 100 字）" required></textarea>
+          </label>
+          <button id="guestbook-submit" type="submit">送出留言</button>
+        </form>
+        <p class="guestbook-hint">請保持友善，留言送出後無法自行修改或刪除。</p>
+        <p class="guestbook-status" id="guestbook-status" role="status" aria-live="polite">留言載入中⋯</p>
+        <div class="guestbook-list" id="guestbook-list" aria-live="polite">
+          <div class="guestbook-empty">正在載入留言⋯</div>
+        </div>
+      </section>
+
       <section class="contact" aria-label="社群聯絡方式">
         <div>
           <h2>Let's connect.</h2>
@@ -185,8 +227,118 @@
       <span>MADE WITH A LITTLE CREATIVITY.</span>
     </footer>
   </div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
     if (window.lucide) lucide.createIcons();
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC8OSVAns_75wz6r-Nc_nkiCkxKvGal0fU",
+      authDomain: "personal-page-52686.firebaseapp.com",
+      projectId: "personal-page-52686",
+      storageBucket: "personal-page-52686.firebasestorage.app",
+      messagingSenderId: "246585119456",
+      appId: "1:246585119456:web:33d4adf2f4d713e8663685"
+    };
+
+    const guestbookForm = document.getElementById("guestbook-form");
+    const guestbookName = document.getElementById("guestbook-name");
+    const guestbookMessage = document.getElementById("guestbook-message");
+    const guestbookSubmit = document.getElementById("guestbook-submit");
+    const guestbookStatus = document.getElementById("guestbook-status");
+    const guestbookList = document.getElementById("guestbook-list");
+
+    try {
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.firestore();
+
+      function showGuestbookError(error) {
+        console.error("Guestbook error:", error);
+        guestbookStatus.textContent = "留言板暫時無法使用，請稍後再試。";
+      }
+
+      function renderMessages(snapshot) {
+        guestbookList.replaceChildren();
+        if (snapshot.empty) {
+          const empty = document.createElement("div");
+          empty.className = "guestbook-empty";
+          empty.textContent = "目前還沒有留言，成為第一位留言的人吧！";
+          guestbookList.appendChild(empty);
+          return;
+        }
+
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const entry = document.createElement("article");
+          entry.className = "guestbook-entry";
+
+          const head = document.createElement("div");
+          head.className = "guestbook-entry-head";
+
+          const name = document.createElement("span");
+          name.className = "guestbook-name";
+          name.textContent = typeof data.name === "string" ? data.name : "訪客";
+
+          const date = document.createElement("time");
+          date.className = "guestbook-date";
+          if (data.createdAt && typeof data.createdAt.toDate === "function") {
+            const d = data.createdAt.toDate();
+            date.dateTime = d.toISOString();
+            date.textContent = new Intl.DateTimeFormat("zh-TW", {
+              year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit"
+            }).format(d);
+          } else {
+            date.textContent = "剛剛";
+          }
+
+          const message = document.createElement("p");
+          message.className = "guestbook-message";
+          message.textContent = typeof data.message === "string" ? data.message : "";
+
+          head.append(name, date);
+          entry.append(head, message);
+          guestbookList.appendChild(entry);
+        });
+      }
+
+      db.collection("messages").orderBy("createdAt", "desc").limit(50)
+        .onSnapshot((snapshot) => {
+          guestbookStatus.textContent = "留言會即時更新。";
+          renderMessages(snapshot);
+        }, showGuestbookError);
+
+      guestbookForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const name = guestbookName.value.trim();
+        const message = guestbookMessage.value.trim();
+
+        if (!name || name.length > 20 || !message || message.length > 100) {
+          guestbookStatus.textContent = "請確認暱稱不超過 20 字，留言為 1～100 字。";
+          return;
+        }
+
+        guestbookSubmit.disabled = true;
+        guestbookStatus.textContent = "留言送出中⋯";
+        try {
+          await db.collection("messages").add({
+            name,
+            message,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          guestbookForm.reset();
+          guestbookStatus.textContent = "留言成功！謝謝你留下話語。";
+        } catch (error) {
+          showGuestbookError(error);
+        } finally {
+          guestbookSubmit.disabled = false;
+        }
+      });
+    } catch (error) {
+      console.error("Firebase initialization error:", error);
+      guestbookStatus.textContent = "留言板初始化失敗，請稍後再試。";
+      guestbookList.replaceChildren();
+    }
   </script>
 </body>
 </html>
